@@ -62,10 +62,14 @@ class RelionJobNodeItem(BaseNodeItem):
         return self.text()
 
     def job_dir(self, relion_dir: Path) -> JobDirectory | None:
-        """Return the job directory"""
+        """Return the job directory of the subclass specific to the job type.
+
+        For example, external jobs must be `ExternalJobDirectory` to find their job
+        classes. The type label in the pipeline is used, so that job.star is not read.
+        """
         path = relion_dir / self._job.path
         if path.exists():
-            return JobDirectory(relion_dir / self._job.path)
+            return JobDirectory.class_for_type_label(self._job.type_label)(path)
 
 
 class RelionJobGroupNodeItem(BaseNodeItem):

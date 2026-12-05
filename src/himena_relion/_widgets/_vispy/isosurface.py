@@ -44,6 +44,7 @@ class IsosurfaceVisual(MeshVisual):
         MeshVisual.__init__(self, **kwargs)
         if data is not None:
             self.set_data(data, mask, color_array=face_colors, clim=clim)
+        self.set_gl_state("opaque")
 
     @property
     def level(self):
@@ -172,6 +173,8 @@ class IsosurfaceVisual(MeshVisual):
 def _norm_values(values, clim: tuple[float, float]) -> np.ndarray:
     """Normalize values to the range [0, 1] based on clim."""
     cmin, cmax = clim
+    if cmax - cmin < 1e-6:
+        return np.zeros_like(values)
     normed = (values - cmin) / (cmax - cmin)
     normed = np.clip(normed, 0.0, 1.0)
     return normed

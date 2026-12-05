@@ -45,6 +45,28 @@ def test_shift_map(qtbot, tmpdir):
     tester.prep_job_star(ext_dir, in_3dref=str(img_path), center_by="map-com")
     tester.prep_job_star(ext_dir, in_3dref=str(img_path), in_mask=str(mask_path), center_by="map-com")
 
+def test_external_job_status_tip_from_pipeline_item(tmpdir):
+    # The pipeline widget finds the job class via `RelionJobNodeItem.job_dir`, which
+    # must give an ExternalJobDirectory for external jobs.
+    from himena_relion.relion5.extensions import ShiftMapJob
+    from himena_relion._pipeline import RelionJobInfo
+    from himena_relion.pipeline._utils import RelionJobNodeItem
+
+    tmpdir = Path(tmpdir)
+    ext_dir = tmpdir / "External/job010"
+    ext_dir.mkdir(parents=True, exist_ok=True)
+    ExternalJobTester(ShiftMapJob).prep_job_star(
+        ext_dir, in_3dref="ref.mrc", center_by="map-com"
+    )
+    item = RelionJobNodeItem(
+        RelionJobInfo(Path("External/job010"), "relion.external", None)
+    )
+    job_dir = item.job_dir(tmpdir)
+    assert isinstance(job_dir, ExternalJobDirectory)
+    job_cls = job_dir._to_job_class()
+    assert job_cls is ShiftMapJob
+    assert job_cls(job_dir).status_tip() == "Center by map-com"
+
 def test_shift_map_widget_retry(qtbot, tmpdir):
     from himena_relion.relion5.extensions import ShiftMapJob
     from himena_relion.relion5.extensions.transform import _const as _c
