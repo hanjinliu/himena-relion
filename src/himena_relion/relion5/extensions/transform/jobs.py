@@ -128,6 +128,14 @@ class ShiftMapJob(RelionExternalJob):
 
         _on_center_by_changed(widgets["center_by"].value)
 
+    def status_tip(self) -> str:
+        params = self.output_job_dir.get_job_params_as_dict()
+        center_by = params.get("center_by")
+        if center_by in ["map-com", "mask-com"]:
+            return f"Center by {center_by}"
+        new_center = params.get("new_center")
+        return f"Center by {center_by}, new center: {new_center}"
+
 
 def _center_by_com(
     path,

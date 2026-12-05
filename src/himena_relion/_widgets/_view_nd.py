@@ -835,16 +835,12 @@ class Q3DLocalResViewer(Q3DViewerBase):
         clim_slider = labeled("Resolution (A)", self._clim_slider)
         clim_slider.setMaximumWidth(400)
         clim_slider.setMinimumWidth(300)
-        self._shading = QtW.QComboBox()
-        self._shading.setSizePolicy(
-            QtW.QSizePolicy.Policy.Expanding,
-            QtW.QSizePolicy.Policy.Fixed,
+        self._shading = ToggleButtons(
+            choices=["none", "flat", "smooth"], value="smooth"
         )
-        self._shading.addItems(["none", "flat", "smooth"])
-        self._shading.setCurrentText("smooth")
-        self._shading.currentTextChanged.connect(self._on_shading_changed)
+        self._shading.changed.connect(self._on_shading_changed)
 
-        shading_widget = labeled("Shading", self._shading)
+        shading_widget = labeled("Shading", self._shading.native)
         shading_widget.setMinimumWidth(300)
         shading_widget.setMaximumWidth(400)
 
@@ -863,12 +859,13 @@ class Q3DLocalResViewer(Q3DViewerBase):
         self._canvas.camera.flip = (False, True, False)
 
     def _on_camera_change(self):
-        if self._surface.shading_filter is not None:
+        if (filt := self._surface.shading_filter) is not None:
             # Headlight: the light travels along the camera view direction, so the
             # side of the surface facing the user is always lit.
             view_direction = self._canvas.camera.view_direction()
             if np.all(np.isfinite(view_direction)):
-                self._surface.shading_filter.light_dir = view_direction
+                if self._surface._data is not None:
+                    filt.light_dir = view_direction
 
     def _on_auto_clicked(self):
         if self._canvas._volume_visual.method == "iso":
@@ -923,7 +920,7 @@ class Q3DLocalResViewer(Q3DViewerBase):
         self._surface.init_surface()
         with QtCore.QSignalBlocker(self._clim_slider):
             self._clim_slider.set_clim(self._surface.clim)
-        self._on_shading_changed(self._shading.currentText())
+        self._on_shading_changed(self._shading.value)
         self._iso_slider.set_hist_for_array(image, (im_min0, im_max0))
         self._iso_slider.set_view_range(im_min0, im_max0)
 
@@ -947,7 +944,10 @@ class Q3DLocalResViewer(Q3DViewerBase):
     def _on_shading_changed(self, shading: str):
         if shading == "none":
             shading = None
-        self._surface.shading = shading
+        if self._surface._data is not None:
+            self._surface.shading = shading
+            if (filt := self._surface.shading_filter) is not None:
+                filt.ambient_light = (1.0, 1.0, 1.0, 0.8)
         # the shading filter may have just been created with vispy's default light
         self._on_camera_change()
         self._surface.update()

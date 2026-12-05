@@ -65,13 +65,21 @@ class JobDirectory:
         if not fp.exists():
             raise FileNotFoundError(f"File not found: {fp}")
         job_star = JobStarModel.validate_file(fp)
-        type_label = job_star.job.job_type_label
+        cls = JobDirectory.class_for_type_label(job_star.job.job_type_label)
+        return cls(fp.parent)
+
+    @staticmethod
+    def class_for_type_label(type_label: str) -> type[JobDirectory]:
+        """Return the job directory class for a job type label.
+
+        Use this instead of `from_job_star` if the type label is already known, such as
+        from default_pipeline.star, to avoid reading job.star.
+        """
         for _ in range(max(type_label.count("."), 1)):
             if type_label in JobDirectory._type_map:
-                cls = JobDirectory._type_map[type_label]
-                return cls(fp.parent)
+                return JobDirectory._type_map[type_label]
             type_label = type_label.rsplit(".", 1)[0]
-        return JobDirectory(fp.parent)
+        return JobDirectory
 
     def is_tomo(self) -> bool:
         """Return whether this job is a tomography job."""
