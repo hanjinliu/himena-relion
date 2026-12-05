@@ -859,12 +859,13 @@ class Q3DLocalResViewer(Q3DViewerBase):
         self._canvas.camera.flip = (False, True, False)
 
     def _on_camera_change(self):
-        if self._surface.shading_filter is not None:
+        if (filt := self._surface.shading_filter) is not None:
             # Headlight: the light travels along the camera view direction, so the
             # side of the surface facing the user is always lit.
             view_direction = self._canvas.camera.view_direction()
             if np.all(np.isfinite(view_direction)):
-                self._surface.shading_filter.light_dir = view_direction
+                if self._surface._data is not None:
+                    filt.light_dir = view_direction
 
     def _on_auto_clicked(self):
         if self._canvas._volume_visual.method == "iso":
@@ -943,7 +944,10 @@ class Q3DLocalResViewer(Q3DViewerBase):
     def _on_shading_changed(self, shading: str):
         if shading == "none":
             shading = None
-        self._surface.shading = shading
+        if self._surface._data is not None:
+            self._surface.shading = shading
+            if (filt := self._surface.shading_filter) is not None:
+                filt.ambient_light = (1.0, 1.0, 1.0, 0.8)
         # the shading filter may have just been created with vispy's default light
         self._on_camera_change()
         self._surface.update()

@@ -45,7 +45,6 @@ class IsosurfaceVisual(MeshVisual):
         if data is not None:
             self.set_data(data, mask, color_array=face_colors, clim=clim)
         self.set_gl_state("opaque")
-        self.shading_filter.ambient_light = (1.0, 1.0, 1.0, 0.8)
 
     @property
     def level(self):
