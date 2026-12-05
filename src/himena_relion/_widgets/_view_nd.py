@@ -835,16 +835,12 @@ class Q3DLocalResViewer(Q3DViewerBase):
         clim_slider = labeled("Resolution (A)", self._clim_slider)
         clim_slider.setMaximumWidth(400)
         clim_slider.setMinimumWidth(300)
-        self._shading = QtW.QComboBox()
-        self._shading.setSizePolicy(
-            QtW.QSizePolicy.Policy.Expanding,
-            QtW.QSizePolicy.Policy.Fixed,
+        self._shading = ToggleButtons(
+            choices=["none", "flat", "smooth"], value="smooth"
         )
-        self._shading.addItems(["none", "flat", "smooth"])
-        self._shading.setCurrentText("smooth")
-        self._shading.currentTextChanged.connect(self._on_shading_changed)
+        self._shading.changed.connect(self._on_shading_changed)
 
-        shading_widget = labeled("Shading", self._shading)
+        shading_widget = labeled("Shading", self._shading.native)
         shading_widget.setMinimumWidth(300)
         shading_widget.setMaximumWidth(400)
 
@@ -923,7 +919,7 @@ class Q3DLocalResViewer(Q3DViewerBase):
         self._surface.init_surface()
         with QtCore.QSignalBlocker(self._clim_slider):
             self._clim_slider.set_clim(self._surface.clim)
-        self._on_shading_changed(self._shading.currentText())
+        self._on_shading_changed(self._shading.value)
         self._iso_slider.set_hist_for_array(image, (im_min0, im_max0))
         self._iso_slider.set_view_range(im_min0, im_max0)
 
