@@ -69,9 +69,9 @@ def test_reading_default_pipeline_during_filtering(himena_ui: MainWindow, tmpdir
     pipeline_widget._open_all_running_jobs()
     pipeline_widget._open_last_completed_job()
 
-    pipeline_widget._center_on_item(Path("MotionCorr/job002/"))
+    pipeline_widget.center_on_item(Path("MotionCorr/job002/"))
     pipeline_widget._switch_mode()
-    pipeline_widget._center_on_item(Path("MotionCorr/job002/"))
+    pipeline_widget.center_on_item(Path("MotionCorr/job002/"))
 
     table_view = pipeline_widget._table_view
     table_view._sort_by_widget_mgui.value = "Time"

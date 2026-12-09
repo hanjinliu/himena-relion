@@ -30,6 +30,7 @@ from himena_relion._widgets._misc import (
 )
 from himena_relion._widgets._job_edit import QJobScheduler
 from himena_relion._widgets._trash_widget import QTrashWidget
+from himena_relion._widgets._text_edit import QProjectNoteTextEdit
 
 __all__ = [
     "register_job",
@@ -55,10 +56,12 @@ __all__ = [
     "QSymmetryLabel",
     "QTrashWidget",
     "QOptimiserInfoTextEdit",
+    "QProjectNoteTextEdit",
     "spacer_widget",
 ]
 
 register_widget_class(Type.RELION_JOB, QRelionJobWidget)
 register_widget_class(StandardType.IMAGE, Q3DViewer, priority=0)
+register_widget_class(StandardType.TEXT, QProjectNoteTextEdit, priority=0)
 
 register_job("relion.external")(QExternalJobView)
