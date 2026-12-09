@@ -12,7 +12,7 @@ from himena_relion._adapt import (
     norm_extract_subtomo,
     norm_extract_subtomo_inv,
 )
-from himena_relion.schemas import TSGroupModel
+from himena_relion.schemas import TSGroupModel, ParticleMetaModel
 from himena_relion._widgets._magicgui import AutoFillableFloatEdit, SuggestableLineEdit
 from himena_relion._utils import command_not_found_err_msg, extract_input_edges
 from himena_relion.relion5._builtins import (
@@ -979,6 +979,18 @@ class PickJob(_Relion5TomoJob):
 
     def input_edges(self, **kwargs) -> list[str]:
         return extract_input_edges(kwargs, ["in_tomoset", "in_star_file"])
+
+    def status_tip(self) -> str:
+        path = self.output_job_dir.path / "particles.star"
+        if not path.exists():
+            return "Particles not ready"
+        try:
+            model = ParticleMetaModel.validate_file(path)
+            num_particles = model.particles.centered_x.len()
+        except Exception:
+            return "Invalid particles.star"
+        else:
+            return f"{num_particles} particles"
 
 
 class ExtractParticlesTomoJob(_Relion5TomoJob):

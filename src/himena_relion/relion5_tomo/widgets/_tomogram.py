@@ -2,7 +2,7 @@ from __future__ import annotations
 from pathlib import Path
 import logging
 import numpy as np
-from qtpy import QtWidgets as QtW
+from qtpy import QtWidgets as QtW, QtCore
 from starfile_rs import read_star
 from superqt.utils import thread_worker
 from himena_relion._widgets import (
@@ -18,6 +18,7 @@ from himena_relion._image_readers import ArrayFilteredView
 from himena_relion._widgets._plot import QPlotCanvas
 from himena_relion._widgets._shared.resizer import QResizer
 from himena_relion.consts import YES, NO
+from himena_relion._job_class import continue_job_now
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -233,13 +234,22 @@ class QPickViewer(QJobScrollArea):
         self._tomo_list = QMicrographListWidget(["Tomogram", "Annotations"])
         self._tomo_list.current_changed.connect(self._on_tomo_changed)
         self._layout.setSpacing(2)
-        self._layout.addWidget(
-            QtW.QLabel("<b>&#9679; Picked particles with XY slice</b>")
-        )
+        header = QtW.QHBoxLayout()
+        self._continue_btn = QtW.QPushButton("Continue Picking")
+        self._continue_btn.setFixedWidth(104)
+        self._continue_btn.setToolTip("Continue picking particles")
+        self._continue_btn.setCursor(QtCore.Qt.CursorShape.PointingHandCursor)
+        self._continue_btn.clicked.connect(self._on_continue_picking)
+        header.addWidget(QtW.QLabel("<b>&#9679; Picked particles with XY slice</b>"))
+        header.addWidget(self._continue_btn)
+        self._layout.addLayout(header)
         self._layout.addWidget(self._tomo_list)
         self._layout.addWidget(self._filter_widget)
         self._layout.addWidget(self._viewer)
         self._layout.addWidget(self._resizer)
+
+    def _on_continue_picking(self):
+        continue_job_now(self._job_dir)
 
     def on_job_updated(self, job_dir: _job_dir.PickJobDirectory, path: str):
         """Handle changes to the job directory."""
@@ -252,7 +262,7 @@ class QPickViewer(QJobScrollArea):
         """Initialize the viewer with the job directory."""
         self._job_dir = job_dir
         annot_dir = job_dir.path / "annotations"
-        items = []
+        items: list[tuple[str, str]] = []
         for info in job_dir.iter_tomogram():
             tomo_name = info.tomo_name
             annot_files = list(annot_dir.glob(f"{tomo_name}_*.star"))

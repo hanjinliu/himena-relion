@@ -99,6 +99,34 @@ def _optimisation_set_last_iter(path: Path) -> str:
     return path / f"run_it{niter:03d}_optimisation_set.star"
 
 
+def _inherit_helical_rise(path: Path) -> float | None:
+    jobdir = JobDirectory(path)
+    params = jobdir.get_job_params_as_dict()
+    if params.get("do_helix", "No") != "Yes":
+        return None
+    try:
+        return float(params.get("helical_rise", 0.0))
+    except Exception:
+        _LOGGER.warning(
+            "Failed to extract helical rise, using default value", exc_info=True
+        )
+        return None
+
+
+def _inherit_helical_twist(path: Path) -> float | None:
+    jobdir = JobDirectory(path)
+    params = jobdir.get_job_params_as_dict()
+    if params.get("do_helix", "No") != "Yes":
+        return None
+    try:
+        return float(params.get("helical_twist", 0.0))
+    except Exception:
+        _LOGGER.warning(
+            "Failed to extract helical twist, using default value", exc_info=True
+        )
+        return None
+
+
 for _MotionCorJob in [_tomo.MotionCorr2TomoJob, _tomo.MotionCorrOwnTomoJob]:
     connect_jobs(
         _tomo.ImportTomoJob,
@@ -360,6 +388,8 @@ for class3d_job in [_tomo.Class3DTomoJob, _tomo.Class3DNoAlignmentTomoJob]:
         value_mapping={
             _recon_diameter_a: "particle_diameter",
             _always_true: "ref_correct_greyscale",
+            _inherit_helical_rise: "helical_rise_initial",
+            _inherit_helical_twist: "helical_twist_initial",
         },
     )
     connect_jobs(
@@ -433,6 +463,8 @@ connect_jobs(
     value_mapping={
         _recon_diameter_a: "particle_diameter",
         _always_true: "ref_correct_greyscale",
+        _inherit_helical_rise: "helical_rise_initial",
+        _inherit_helical_twist: "helical_twist_initial",
     },
 )
 
