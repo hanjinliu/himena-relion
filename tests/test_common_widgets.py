@@ -322,7 +322,7 @@ def test_flowchart_collapse(himena_ui: MainWindow, qtbot: QtBot, tmpdir):
     # the group survives pipeline updates and reloading the GUI state
     widget._on_pipeline_updated(pipeline)
     assert set(fc._node_map) == {job1, job2, group_item.id()}
-    widget._center_on_item(job3)
+    widget.center_on_item(job3)
     assert fc._node_map[group_item.id()].isSelected()
 
     # context menu, rename

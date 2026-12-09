@@ -238,6 +238,7 @@ def open_project_note(ui: MainWindow):
             type="text",
             title="Project Note",
             save_behavior_override=SaveToPath(path=path, ask_overwrite=False),
+            force_open_with="himena-relion:QProjectNoteTextEdit",
         ).use_tab()
         ui.add_data_model(model)
     else:

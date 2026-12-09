@@ -468,7 +468,7 @@ class QRelionPipelineFlowChart(QtW.QWidget):
             choices=choices,
             how="palette",
         ):
-            self._center_on_item(resp.path)
+            self.center_on_item(resp.path)
 
     def _to_prev(self):
         """Go to the previously visited position in the flowchart."""
@@ -480,7 +480,7 @@ class QRelionPipelineFlowChart(QtW.QWidget):
         if self._stacked_widget.currentWidget() == self._flow_chart:
             self._flow_chart.goto_next_position()
 
-    def _center_on_item(self, path: Path):
+    def center_on_item(self, path: Path):
         if self._stacked_widget.currentWidget() is self._flow_chart:
             if item := self._flow_chart.display_item(path):
                 self._flow_chart.center_on_item(item)
@@ -561,7 +561,7 @@ class QRelionPipelineFlowChart(QtW.QWidget):
         running_jobs = list(self._state_to_job_map[NodeStatus.RUNNING].values())
         if len(running_jobs) > 0:
             for job in self._state_to_job_map[NodeStatus.RUNNING].values():
-                self._center_on_item(job.path)
+                self.center_on_item(job.path)
                 _utils.read_or_show_job(self._ui(), self._relion_project_dir / job.path)
         else:
             self._ui().show_notification("No running jobs to open.")
@@ -572,7 +572,7 @@ class QRelionPipelineFlowChart(QtW.QWidget):
         if len(succeeded_jobs) > 0:
             last_job = max(succeeded_jobs, key=lambda job: _exit_success_time(job))
             if (path := self._relion_project_dir / last_job.path).exists():
-                self._center_on_item(last_job.path)
+                self.center_on_item(last_job.path)
                 _utils.read_or_show_job(self._ui(), self._relion_project_dir / path)
                 return
         self._ui().show_notification("No completed jobs to open.")
@@ -767,7 +767,7 @@ class QRelionPipelineFlowChart(QtW.QWidget):
             ) not in existing_ids:
                 action = parent_menu.addAction(
                     job_id,
-                    lambda p=parent.node.path: self._center_on_item(p),
+                    lambda p=parent.node.path: self.center_on_item(p),
                 )
                 existing_ids.add(job_id)
         if len(item._job.parents) == 0:
@@ -778,7 +778,7 @@ class QRelionPipelineFlowChart(QtW.QWidget):
             if (job_id := _utils.normalize_job_id(child.node.path)) not in existing_ids:
                 action = child_menu.addAction(
                     job_id,
-                    lambda c=child.node.path: self._center_on_item(c),
+                    lambda c=child.node.path: self.center_on_item(c),
                 )
                 existing_ids.add(job_id)
         if len(item._job.children) == 0:
