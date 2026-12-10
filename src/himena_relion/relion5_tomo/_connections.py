@@ -12,6 +12,7 @@ from himena_relion.relion5._connections import (
 from himena_relion.relion5_tomo import _builtins as _tomo
 from himena_relion._job_dir import JobDirectory
 from himena_relion._job_class import connect_jobs
+from himena_relion._utils import strip_helical_suffix
 from himena_relion.consts import YES, NO
 from himena_relion.schemas import OptimisationSetModel, TomogramsGroupModel
 
@@ -97,6 +98,13 @@ def _optimisation_set_last_iter(path: Path) -> str:
     if niter is None:
         return ""
     return path / f"run_it{niter:03d}_optimisation_set.star"
+
+
+def _inherit_do_helix(path: Path) -> bool | None:
+    """Turn on helical reconstruction if it is done in the parent job."""
+    if JobDirectory(path).get_job_param("do_helix", NO) == YES:
+        return True
+    return None
 
 
 def _inherit_helical_rise(path: Path) -> float | None:
@@ -388,6 +396,7 @@ for class3d_job in [_tomo.Class3DTomoJob, _tomo.Class3DNoAlignmentTomoJob]:
         value_mapping={
             _recon_diameter_a: "particle_diameter",
             _always_true: "ref_correct_greyscale",
+            _inherit_do_helix: "do_helix",
             _inherit_helical_rise: "helical_rise_initial",
             _inherit_helical_twist: "helical_twist_initial",
         },
@@ -463,6 +472,7 @@ connect_jobs(
     value_mapping={
         _recon_diameter_a: "particle_diameter",
         _always_true: "ref_correct_greyscale",
+        _inherit_do_helix: "do_helix",
         _inherit_helical_rise: "helical_rise_initial",
         _inherit_helical_twist: "helical_twist_initial",
     },
@@ -528,7 +538,7 @@ connect_jobs(
 def _mask_create_search_optim(path: Path) -> str | None:
     parents = JobDirectory(path).parent_jobs()
     for p in parents:
-        match p.job_type_label():
+        match strip_helical_suffix(p.job_type_label()):
             case "relion.refine3d.tomo":
                 params = p.get_job_params_as_dict()
                 if optim_path := params.get("in_optimisation", None):
@@ -552,7 +562,7 @@ connect_jobs(
 def _postprocess_search_optim(path: Path) -> str | None:
     parents = JobDirectory(path).parent_jobs()
     for p in parents:
-        match p.job_type_label():
+        match strip_helical_suffix(p.job_type_label()):
             case "relion.refine3d.tomo":
                 optim_path = p.path / "run_optimisation_set.star"
                 return str(optim_path)

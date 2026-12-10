@@ -7,8 +7,10 @@ from himena_relion._job_dir import JobDirectory
 from himena_relion.consts import Type
 from himena_relion.relion5 import _builtins as _spa
 from himena_relion.relion5_tomo import _builtins as _tomo
+from himena_relion.relion5_tomo._connections import _mask_create_search_optim
+from himena_relion.relion5_tomo._continues import Refine3DTomoContinue
 from ._fake_relion import default_kwargs, start_new_project
-from ._utils import JOBS_DIR_SPA, JOBS_DIR_TOMO
+from ._utils import JOBS_DIR_SPA, JOBS_DIR_TOMO, make_helical_job
 
 def _iter_execute_suggestion(ui: MainWindow, path):
     job_dir = JobDirectory(path)
@@ -300,3 +302,91 @@ def test_tomo_refinement_cycle(himena_ui: MainWindow, in_project: Path, relion):
             "in_tomograms": "Polish/job006/tomograms.star",
         }
     }
+
+
+def test_tomo_helical_jobs(himena_ui: MainWindow, in_project: Path, relion):
+    """Jobs are connected from helical jobs as from the non-helical ones."""
+    relion.input_labels["optimisation_set.star"] = "TomoOptimisationSet.star.relion"
+    start_new_project(himena_ui, in_project)
+    optim = "Extract/job099/optimisation_set.star"
+    in_project.joinpath("Extract/job099").mkdir(parents=True)
+    in_project.joinpath(optim).write_text(
+        "data_\n\n"
+        "_rlnTomoParticlesFile Extract/job099/particles.star\n"
+        "_rlnTomoTomogramsFile Tomograms/job098/tomograms.star\n",
+        newline="\n",
+    )
+    for job_cls in [_tomo.Refine3DTomoJob, _tomo.Class3DTomoJob]:
+        kwargs = default_kwargs(
+            job_cls,
+            in_optim={"in_optimisation": optim},
+            fn_ref="Reconstruct/job098/merged.mrc",
+            do_helix=True,
+        )
+        job_cls.create_job(_cwd=in_project, **kwargs)
+    _spa.MaskCreationJob.create_job(
+        _cwd=in_project,
+        **default_kwargs(_spa.MaskCreationJob, fn_in="Refine3D/job001/run_class001.mrc"),
+    )
+    _tomo.PostProcessTomoJob.create_job(
+        _cwd=in_project,
+        **default_kwargs(
+            _tomo.PostProcessTomoJob,
+            fn_in="Refine3D/job001/run_half1_class001_unfil.mrc",
+            fn_mask="MaskCreate/job003/mask.mrc",
+        ),
+    )
+    _spa.SelectClassesInteractiveJob.create_job(
+        _cwd=in_project,
+        **default_kwargs(
+            _spa.SelectClassesInteractiveJob,
+            fn_model="Class3D/job002/run_it025_optimiser.star",
+        ),
+    )
+    # RELION appends ".helical" to the type labels when it runs the jobs
+    assert make_helical_job(in_project / "Refine3D/job001") == "relion.refine3d.tomo.helical"
+    assert make_helical_job(in_project / "Class3D/job002") == "relion.class3d.helical"
+
+    # Refine3D -> PostProcess / Continue
+    ctx = _contexts(himena_ui, in_project / "Refine3D/job001")
+    assert ctx[_tomo.PostProcessTomoJob.command_id()]["fn_in"] == (
+        "Refine3D/job001/run_half1_class001_unfil.mrc"
+    )
+    assert ctx[Refine3DTomoContinue.command_id()]["_job_dir"].job_normal_id() == (
+        "Refine3D/job001/"
+    )
+
+    # PostProcess -> CtfRefine / FrameAlign: the optimisation set of Refine3D is used
+    ctx = _contexts(himena_ui, in_project / "PostProcess/job004")
+    refined = {"in_optimisation": "Refine3D/job001/run_optimisation_set.star"}
+    assert ctx[_tomo.CtfRefineTomoJob.command_id()]["in_optim"] == refined
+    assert ctx[_tomo.FrameAlignTomoJob.command_id()]["in_optim"] == refined
+    # MaskCreate: the input optimisation set of Refine3D is used
+    assert _mask_create_search_optim(in_project / "MaskCreate/job003") == optim
+
+    # Select -> Extract: the tomograms are searched from the parent Class3D job
+    ctx = _contexts(himena_ui, in_project / "Select/job005")
+    assert ctx[_tomo.ExtractParticlesTomoJob.command_id()]["in_optim"] == {
+        "in_particles": "Select/job005/particles.star",
+        "in_tomograms": "Tomograms/job098/tomograms.star",
+    }
+
+    # Reconstruct -> Class3D / Refine3D: helical reconstruction is inherited
+    _tomo.ReconstructParticlesJob.create_job(
+        _cwd=in_project,
+        **default_kwargs(
+            _tomo.ReconstructParticlesJob,
+            in_optim={"in_optimisation": optim},
+            do_helix=True,
+            helical_rise=4.8,
+            helical_twist=-0.6,
+        ),
+    )
+    ctx = _contexts(himena_ui, in_project / "Reconstruct/job006")
+    helix = {"do_helix": True, "helical_rise_initial": 4.8, "helical_twist_initial": -0.6}
+    for job_cls in [
+        _tomo.Refine3DTomoJob,
+        _tomo.Class3DTomoJob,
+        _tomo.Class3DNoAlignmentTomoJob,
+    ]:
+        assert helix.items() <= ctx[job_cls.command_id()].items(), job_cls

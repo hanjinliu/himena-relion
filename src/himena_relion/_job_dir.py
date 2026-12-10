@@ -11,7 +11,11 @@ import polars as pl
 from starfile_rs import read_star
 import mrcfile
 from himena_relion._image_readers._array import ArrayFilteredView
-from himena_relion._utils import change_name_for_tomo, normalize_job_id
+from himena_relion._utils import (
+    change_name_for_tomo,
+    normalize_job_id,
+    strip_helical_suffix,
+)
 from himena_relion.consts import (
     RelionJobState,
     JOB_ID_MAP,
@@ -169,12 +173,13 @@ class JobDirectory:
         except FileNotFoundError:
             return None
         job_type = job_star.job.job_type_label
+        # helical jobs (e.g. "relion.refine3d.helical") use the same job classes
+        job_types = {job_type, strip_helical_suffix(job_type)}
         is_tomo = bool(job_star.job.job_is_tomo)
+        params = job_star.joboptions_values.to_dict()
         only_is_tomo_did_not_match = None
         for subcls in iter_relion_jobs():
-            if subcls.type_label() == job_type and subcls.param_matches(
-                job_star.joboptions_values.to_dict()
-            ):
+            if subcls.type_label() in job_types and subcls.param_matches(params):
                 if subcls._is_continue_job():
                     continue
                 if subcls.job_is_tomo() == is_tomo:

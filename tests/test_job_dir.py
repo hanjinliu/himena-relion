@@ -8,9 +8,13 @@ import pytest
 
 from himena_relion import _job_dir
 from himena_relion._job_dir import JobDirectory
+from himena_relion._pipeline import RelionJobInfo
+from himena_relion._utils import strip_helical_suffix
+from himena_relion._widgets._main import RelionJobViewRegistry
 from himena_relion.consts import JOB_ID_MAP, RelionJobState, Type
+from himena_relion.pipeline._utils import split_job_info
 
-from ._utils import JOBS_DIR_SPA, JOBS_DIR_TOMO
+from ._utils import JOBS_DIR_SPA, JOBS_DIR_TOMO, make_helical_job
 
 _MODEL_STAR = """
 data_model_general
@@ -300,3 +304,54 @@ def test_particle_number_of_tomo_reconstruct(tmp_path: Path):
 def test_particle_number_of_other_jobs(tmp_path: Path):
     job_dir = _copy_job(tmp_path, JOBS_DIR_SPA / "MotionCorr" / "job001", "MotionCorr/job002")
     assert _job_dir.try_get_particle_number(job_dir) == -1
+
+
+@pytest.mark.parametrize(
+    "src",
+    [
+        JOBS_DIR_SPA / "ManualPick" / "job001",
+        JOBS_DIR_SPA / "Extract" / "job001",
+        JOBS_DIR_SPA / "Extract" / "job002",  # re-extract
+        JOBS_DIR_SPA / "Class2D" / "job001",
+        JOBS_DIR_SPA / "Class3D" / "job001",
+        JOBS_DIR_SPA / "Class3D" / "job002",  # no alignment
+        JOBS_DIR_SPA / "Refine3D" / "job001",
+        JOBS_DIR_TOMO / "Class3D" / "job001",
+        JOBS_DIR_TOMO / "Class3D" / "job002",  # no alignment
+        JOBS_DIR_TOMO / "Refine3D" / "job001",
+    ],
+    ids=lambda p: "-".join(p.parts[-3:]),
+)
+def test_helical_job(tmp_path: Path, src: Path):
+    """Helical jobs are the same job types as the jobs without ".helical"."""
+    job_id = f"{src.parent.name}/job012"
+    job_dir = _copy_job(tmp_path, src, job_id)
+    registry = RelionJobViewRegistry.instance()
+    label = job_dir.job_type_label()
+    job_cls = job_dir._to_job_class()
+    widget_cls = registry.get_widget_class(job_dir)
+    assert job_cls is not None and widget_cls is not None
+    expected = (type(job_dir), job_dir.job_title(), job_dir.himena_model_type())
+
+    helical_label = make_helical_job(job_dir.path)
+    assert helical_label == f"{label}.helical"
+    helical = JobDirectory.from_job_star(job_dir.job_star())
+    assert helical.job_type_label() == helical_label
+    assert helical._to_job_class() is job_cls
+    assert (type(helical), helical.job_title(), helical.himena_model_type()) == expected
+    assert registry.get_widget_class(helical) is widget_cls
+
+    # the type label of default_pipeline.star is used in the flowchart
+    title = JOB_ID_MAP[helical_label]
+    assert title.startswith("Helical ")
+    info = RelionJobInfo(path=Path(job_id), type_label=helical_label, alias=None)
+    assert split_job_info(info) == ("012", title)
+    assert JobDirectory.class_for_type_label(helical_label) is type(job_dir)
+
+
+def test_strip_helical_suffix():
+    assert strip_helical_suffix("relion.refine3d.helical") == "relion.refine3d"
+    assert strip_helical_suffix("relion.refine3d.tomo.helical") == "relion.refine3d.tomo"
+    assert strip_helical_suffix("relion.refine3d.tomo") == "relion.refine3d.tomo"
+    # only the suffix is removed
+    assert strip_helical_suffix("relion.helical.x") == "relion.helical.x"

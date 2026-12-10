@@ -7,7 +7,11 @@ from himena_relion._job_class import _Relion5BuiltinJob, parse_string, InvalidIn
 from himena_relion._widgets._magicgui import AutoFillableFloatEdit
 from himena_relion._job_dir import JobDirectory, try_get_particle_number
 from himena_relion import _configs, _annotated as _a
-from himena_relion._utils import command_not_found_err_msg, extract_input_edges
+from himena_relion._utils import (
+    command_not_found_err_msg,
+    extract_input_edges,
+    strip_helical_suffix,
+)
 from himena_relion.schemas import OptimisationSetModel, ParticleMetaModel
 from himena_relion.consts import MenuId, YES, NO
 from himena_relion._adapt import norm_blush_reg, norm_blush_reg_inv
@@ -2104,7 +2108,7 @@ class SelectClassesInteractiveJob(_SelectClassesJob):
     def _search_parent_class3d(cls, path: Path) -> JobDirectory | None:
         job = JobDirectory(path)
         for p in job.parent_jobs():
-            if p.job_type_label() == "relion.class3d":
+            if strip_helical_suffix(p.job_type_label()) == "relion.class3d":
                 return p
         else:
             return None

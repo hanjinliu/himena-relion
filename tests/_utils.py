@@ -1,8 +1,20 @@
 from pathlib import Path
 from typing import Iterable
-from himena_relion.schemas import RelionPipelineModel
+from himena_relion.schemas import JobStarModel, RelionPipelineModel
 from himena_relion.io._impl import normalize_job_id
 from himena_relion.consts import NODES_DIR, DEFAULT_PIPELINE_STAR
+
+def make_helical_job(job_dir: Path) -> str:
+    """Append ".helical" to the type label in job.star and return the new label.
+
+    This is what RELION does when a job is run with the helical options, such as
+    "relion.refine3d" -> "relion.refine3d.helical".
+    """
+    path = Path(job_dir) / "job.star"
+    job_star = JobStarModel.validate_file(path)
+    job_star.job.job_type_label += ".helical"
+    job_star.to_star_dict().write(path, newline="\n")
+    return job_star.job.job_type_label
 
 def assert_param_name_match(a, b, allowed_diffs: Iterable[str] = ()):
     a_set = set(a)
