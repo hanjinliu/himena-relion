@@ -344,6 +344,16 @@ def change_name_for_tomo(type_label: str) -> str:
     return type_label
 
 
+def strip_helical_suffix(type_label: str) -> str:
+    """Remove the ".helical" suffix from a RELION job type label.
+
+    RELION appends ".helical" to the type label when helical processing is turned on,
+    such as "relion.refine3d.helical" and "relion.refine3d.tomo.helical", but these
+    are the same job types as the labels without the suffix.
+    """
+    return type_label.removesuffix(".helical")
+
+
 def normalize_job_id(d: str | Path) -> str:
     if isinstance(d, Path):
         d = d.as_posix()

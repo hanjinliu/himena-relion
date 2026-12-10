@@ -177,7 +177,8 @@ class QJobScheduler(QtW.QWidget):
         if clipboard := self._ui.clipboard:
             if text := clipboard.text:
                 model = JobStarModel.validate_text(text)
-                if job_cls.type_label() == model.job.job_type_label:
+                label = _utils.strip_helical_suffix(model.job.job_type_label)
+                if job_cls.type_label() == label:
                     self.set_parameters(model.joboptions_values.to_dict())
 
     def _set_mode(self, mode: Mode):

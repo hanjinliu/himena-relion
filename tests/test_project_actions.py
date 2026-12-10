@@ -17,8 +17,9 @@ from himena_relion._pipeline import ReadyState, is_all_inputs_ready
 from himena_relion._widgets._job_edit import QJobScheduler
 from himena_relion.consts import DEFAULT_PIPELINE_STAR, FileNames
 from himena_relion.io import _impl
-from himena_relion.relion5._builtins import ImportMoviesJob, MotionCorrOwnJob
+from himena_relion.relion5._builtins import ImportMoviesJob, MotionCorrOwnJob, Refine3DJob
 from himena_relion.relion5._continues import MotionCorrOwnContinue
+from himena_relion.relion5_tomo._builtins import Refine3DTomoJob
 from himena_relion.schemas import JobStarModel, RelionPipelineModel
 
 from ._fake_relion import (
@@ -30,6 +31,7 @@ from ._fake_relion import (
     start_new_project,
     statuses,
 )
+from ._utils import JOBS_DIR_SPA, make_helical_job
 
 IMPORT_JOB = "Import/job001/"
 MOTIONCORR_JOB = "MotionCorr/job002/"
@@ -609,3 +611,73 @@ def test_scheduler_widget(himena_ui: MainWindow, in_project: Path, relion):
     assert not mcor_dir.path.joinpath("run.out").exists()
     assert JobStarModel.validate_file(mcor_dir.job_star()).job.job_is_continue == 0
     assert _status(in_project, MOTIONCORR_JOB) == "Scheduled"
+
+
+@pytest.mark.parametrize(
+    "job_cls, inputs",
+    [
+        (
+            Refine3DJob,
+            {
+                "fn_img": "Extract/job099/particles.star",
+                "fn_ref": "InitialModel/job098/initial_model.mrc",
+            },
+        ),
+        (
+            Refine3DTomoJob,
+            {
+                "in_optim": {"in_optimisation": "Extract/job099/optimisation_set.star"},
+                "fn_ref": "Reconstruct/job098/merged.mrc",
+            },
+        ),
+    ],
+    ids=["spa", "tomo"],
+)
+def test_clone_and_overwrite_helical_job(
+    himena_ui: MainWindow, in_project: Path, relion, job_cls, inputs
+):
+    """Jobs with the ".helical" type label can be cloned and overwritten."""
+    relion.input_labels["optimisation_set.star"] = "TomoOptimisationSet.star.relion"
+    start_new_project(himena_ui, in_project)
+    job_cls.create_job(_cwd=in_project, **default_kwargs(job_cls, do_helix=True, **inputs))
+    job_id = "Refine3D/job001/"
+    relion.finish(job_id)
+    # RELION appends ".helical" to the type label when it runs the job
+    make_helical_job(in_project / job_id)
+    job_dir = JobDirectory(in_project / job_id)
+
+    scheduler = _impl.clone_relion_job(himena_ui, job_dir)
+    assert scheduler._exec_btn.text() == "Create Job"
+    assert scheduler._current_job_cls is job_cls
+    assert scheduler.get_parameters()["do_helix"] is True
+
+    scheduler = _impl.overwrite_relion_job(himena_ui, job_dir)
+    assert scheduler._exec_btn.text() == "Overwrite"
+    assert scheduler._current_job_cls is job_cls
+    assert scheduler.get_parameters()["do_helix"] is True
+    job_dir.path.joinpath("run.out").write_text("old log")
+    scheduler._exec_btn.click()
+    assert not job_dir.path.joinpath("run.out").exists()
+    assert not job_dir.path.joinpath(FileNames.EXIT_SUCCESS).exists()
+    assert _status(in_project, job_id) == "Scheduled"
+    assert job_dir._to_job_class() is job_cls
+    assert job_dir.get_job_param("do_helix") == "Yes"
+
+
+def test_paste_helical_job_star(himena_ui: MainWindow, in_project: Path):
+    text = JOBS_DIR_SPA.joinpath("Refine3D", "job001", "job.star").read_text()
+    assert text.count("relion.refine3d") == 1  # only the type label
+    helical_text = text.replace("relion.refine3d", "relion.refine3d.helical")
+    himena_ui.exec_action(Refine3DJob.command_id())
+    scheduler = _job_class.scheduler_widget(himena_ui)
+    default = scheduler.get_parameters()
+    himena_ui.set_clipboard(text=text)
+    scheduler.paste_from_job_star()
+    expected = scheduler.get_parameters()
+    assert expected != default
+
+    himena_ui.exec_action(Refine3DJob.command_id())
+    assert scheduler.get_parameters() == default
+    himena_ui.set_clipboard(text=helical_text)
+    scheduler.paste_from_job_star()
+    assert scheduler.get_parameters() == expected
